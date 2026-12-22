@@ -15,7 +15,7 @@ layout(location = 1) in vec3 Normal;
 layout(location = 2) in vec2 UV0;
 
 #ifdef USE_INSTANCING
-// int bone_id: reserved for merged mesh / hierarchy documentation (see OLD/render.md).
+// int bone_id: reserved for merged mesh / hierarchy documentation.
 // Full part pose comes via InstPos/InstRot (CPU); no UBO/SSBO in the VS - Oculus/Iris compatibility.
 #ifdef USE_VERTEX_BONE_ID
 layout(location = 3) in int BoneId;
@@ -35,13 +35,13 @@ layout(location = 11) in vec4 InstLightC67;
 // Identity (0,0,1,1) for machines with atlas UVs - plain passthrough.
 layout(location = 12) in vec4 InstUvRect;
 // Per-instance RGBA tint (part heat/glow; RGB may exceed 1 - overbright).
-// White = passthrough; the pointer is set up in InstancedStaticPartRenderer (VAO, divisor 1).
+// White = passthrough; the pointer is set up by the host (VAO, divisor 1).
 layout(location = 13) in vec4 InstColor;
 // Spatial tint falloff in model coordinates: x = axis (0/1/2, <0 = off),
 // y = coordinate of full tint, z = coordinate of zero (smooth smoothstep between them).
 // w = parametric joint CHAIN base index into uJointSpecs (<0 = no parametrics).
 layout(location = 14) in vec4 GradParams;
-// Parametric GPU animation (MachineSpecBuilder.parametricPart / jointChainPart):
+// Parametric GPU animation:
 // the per-frame parameters of the joint chain, PACKED: the 4 floats carry up to
 // 8 binary16 words (2 per float, low half first; decoded by halfDecode below -
 // encoded CPU-side by HalfFloat; unpackHalf2x16 itself is GLSL 4.20 core, not
@@ -101,7 +101,7 @@ uniform float uAnimTicks;
 uniform float uPartialTick;
 
 // GPU distance fade ramp: the instance record stores a static fade MODE
-// (InstancedStaticPartRenderer.FADE_MODE_NONE/STATIC/MIN_ANIM encoded as
+// (FADE_MODE_NONE/STATIC/MIN_ANIM encoded as
 // alpha-compatible floats 1.0/0.9999/0.9998), NOT a per-frame alpha - a
 // camera-dependent alpha would dirty the record every frame of motion and the
 // span-diff would never converge. The ramp is evaluated per instance from the
@@ -136,7 +136,7 @@ out vec3 fragNormal;
 out vec3 worldNormal;
 // Per-vertex fade: InstBboxSize.w when instancing (batched flush reads stale uniform otherwise).
 out float vFadeAlpha;
-// Per-instance part tint (see MachineSpecBuilder.tintOverride).
+// Per-instance part tint.
 out vec4 vColor;
 
 #ifdef USE_INSTANCING
@@ -319,7 +319,7 @@ void main() {
     // part costs zero upload). Rotation is Rodrigues' formula around the
     // normalized axis.
     //
-    // Chain layout (MachineSpecBuilder.jointChainPart): GradParams.w = base node
+    // Chain layout: GradParams.w = base node
     // index; the chain occupies that many consecutive texel triples (v2: A =
     // kind/axis, B = pivot, C = track spec), node 0's pivot texel .w carries the
     // node count (0 = a legacy single joint - read as 1). Per-node parameters
@@ -469,7 +469,7 @@ void main() {
     bboxSize = InstBboxSize.xyz;
     // Corner light: the record packs 8 corners as u8 over the full byte range -
     // the normalized (0..1) fetch decodes to the 0..240 texel grid by x240
-    // (byte x 240/255; CPU encoder InstancedStaticPartRenderer.packLightU8).
+    // (byte x 240/255; CPU light quantization).
     lc01 = InstLightC01 * 240.0;
     lc23 = InstLightC23 * 240.0;
     lc45 = InstLightC45 * 240.0;
@@ -508,7 +508,7 @@ void main() {
     // Spatial tint falloff + emission: gt = gradient weight (1 at the source,
     // 0 at the far end, smoothstep); vColor = mix(white, tint, gt); the lightmap
     // is pushed toward fullbright by InstColor.a (heat) * gt - the glow follows
-    // the tint across the whole texture (hot metal), see MachineSpecBuilder.tintOverride.
+    // the tint across the whole texture (hot metal).
     // No gradient (GradParams.x < 0): glow at full weight, matching vColor =
     // InstColor below - the emission (InstColor.a) must still work for parts
     // with a uniform tint and no falloff.

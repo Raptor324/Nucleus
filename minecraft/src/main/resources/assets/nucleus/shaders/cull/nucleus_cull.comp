@@ -20,7 +20,7 @@
  */
 #version 430 core
 // Instance record layout (float words) — injected at load time by NucleusGpuCuller
-// from the InstancedStaticPartRenderer offset constants (the literals below are only
+// from the instance record offsets (the literals below are only
 // a fallback so the file stays readable standalone; a drift here tore every GPU-culled
 // batch apart). Layout: pos @0, quat @3 (4 snorm16 halves packed in 2 words),
 // bboxMin @5, bboxSize @8 (32 words = 128 bytes per record).
@@ -107,7 +107,7 @@ vec3 quatRotate(vec4 q, vec3 v) {
 
 // snorm16 decode (plain ALU): the record packs the quat as 4 signed 16-bit
 // halves in 2 float words (low half first) - the CPU encoder is
-// InstancedStaticPartRenderer.packSnorm16, the VAO reads the same bytes as
+// the CPU snorm16 encoder, the VAO reads the same bytes as
 // GL_SHORT normalized.
 float snorm16ToFloat(uint h) {
     // int overload sign-extends the 16-bit field (mirrors the VAO's

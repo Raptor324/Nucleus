@@ -16,13 +16,30 @@ def link(*stages):
     GL.glDeleteProgram(handle)
 
 
+def define(source, directives):
+    start = source.index("\n", source.index("#version")) + 1
+    return source[:start] + directives + "\n" + source[start:]
+
+
 def run():
     count = 0
+    extensions = {GL.glGetStringi(GL.GL_EXTENSIONS, i) for i in range(GL.glGetIntegerv(GL.GL_NUM_EXTENSIONS))}
+    ballot = b"GL_KHR_shader_subgroup" in extensions
+    if not ballot:
+        print("Skipping subgroup variants (GL_KHR_shader_subgroup unavailable)")
     include = (BASE / "cull/downsample.glsl").read_text(encoding="utf8")
     for path in BASE.rglob("*.comp"):
         source = path.read_text(encoding="utf8").replace('#include "downsample.glsl"', include)
         link((source, GL.GL_COMPUTE_SHADER))
         count += 1
+        if ballot and path.name in ("nucleus_cull.comp", "bake_cull.comp"):
+            for size in (32, 64):
+                variant = define(source, f"""#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+#define NUCLEUS_BALLOT 1
+#define SUBGROUP_SIZE {size}""")
+                link((variant, GL.GL_COMPUTE_SHADER))
+                count += 1
     for vertex, fragment in [
         ("block_lit", "block_lit"),
         ("block_lit_instanced", "block_lit"),
@@ -32,11 +49,11 @@ def run():
         fs = (BASE / "core" / (fragment + ".fsh")).read_text(encoding="utf8")
         link((vs, GL.GL_VERTEX_SHADER), (fs, GL.GL_FRAGMENT_SHADER))
         count += 1
-        if vertex == "block_lit_instanced":
-            clipped = vs.replace("\n", "\n#define NUCLEUS_CLIP_PLANES\n", 1)
-            link((clipped, GL.GL_VERTEX_SHADER), (fs, GL.GL_FRAGMENT_SHADER))
+        if "instanced" in vertex:
+            flag = "#define NUCLEUS_CLIP_PLANES"
+            link((define(vs, flag), GL.GL_VERTEX_SHADER), (define(fs, flag), GL.GL_FRAGMENT_SHADER))
             count += 1
-    if count != 10:
+    if count != (15 if ballot else 11):
         raise RuntimeError(f"Unexpected shader inventory: {count}")
     print(f"{count} programs linked")
 

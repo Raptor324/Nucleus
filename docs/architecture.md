@@ -20,9 +20,22 @@ entire incompatible packages and resources in the shared build script.
 For older JVMs, JvmDowngrader 2.0.1 transforms the combined JAR and relocates
 required helper classes under `dev.raptor.nucleus.internal`. The Java 25 variant
 skips both steps. Use the single JAR under each target's `build/libs`. The raw
-Java 25 input for older targets stays under `build/intermediate`. The platform
-POM lists fastutil and SLF4J API as external runtime libraries. Check their
-versions against each loader before integrating into a modpack.
+Java 25 input for older targets stays under `build/intermediate`. Use the platform artifact for both compile and runtime dependencies of mods.
+The individual API, core and profiler publications contain Java 25 bytecode.
+
+The platform POM marks the game libraries as provided. The isolated JVM tests
+check the resolved files against the target configuration and instantiate
+the logger. No logging implementation is bundled.
+
+| Target | fastutil | Logging API |
+| --- | --- | --- |
+| 1.16.5 | 8.2.1 | Log4j API 2.8.1, no SLF4J |
+| 1.20.1 | 8.5.9 | SLF4J 2.0.1 |
+| 1.21.1 | 8.5.12 | SLF4J 2.0.9 |
+| 26.3 stub | 8.5.12 | SLF4J 2.0.17, provisional |
+
+These are API baselines from Mojang manifests for the three GL targets.
+Keep loader security updates in place. Never package an old Log4j Core.
 
 ## Verification
 

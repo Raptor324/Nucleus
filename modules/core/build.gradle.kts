@@ -9,7 +9,6 @@ plugins {
 dependencies {
     api(project(":modules:api"))
     implementation(libs.fastutil)
-    implementation(libs.slf4j)
 }
 
 val triangle = layout.buildDirectory.dir("test-assets")

@@ -11,7 +11,7 @@ val verifyIsolation by tasks.registering {
     val root = rootDir
     doLast {
         val forbidden = listOf("com." + "hbm_m", "hbm" + "_m:", "iris_" + "hbm", "com/" + "hbm_m")
-        val platform = Regex("""(net[./](minecraft|neoforged)|com[./]mojang|org[./]lwjgl|nucleus[./](platform|backend|compat)[./])""")
+        val platform = Regex("""(net[./](minecraftforge|minecraft|neoforged)|cpw[./]mods|com[./]mojang|org[./](lwjgl|spongepowered)|nucleus[./](platform|backend|compat)[./])""")
         tree.forEach { file ->
             val path = file.relativeTo(root).invariantSeparatorsPath
             val text = file.readText()

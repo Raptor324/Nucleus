@@ -21,9 +21,18 @@ val bundled = configurations.create("bundled") {
     isCanBeConsumed = false
     isTransitive = false
 }
+// Match the libraries supplied by each game. Never inherit a newer fastutil from core.
+val gameLibraries = when (mc) {
+    "1.16.5" -> listOf(libs.legacyFastutil, libs.legacyLogger)
+    "1.20.1" -> listOf(libs.forgeFastutil, libs.forgeLogger)
+    "1.21.1" -> listOf(libs.fastutil, libs.neoLogger)
+    "26.3" -> listOf(libs.fastutil, libs.slf4j)
+    else -> error("Check game libraries for $mc")
+}.map { it.get() }
 dependencies {
+    gameLibraries.forEach { implementation(it) }
     for (name in listOf("api", "core")) {
-        implementation(project(":modules:$name"))
+        implementation(project(":modules:$name")) { isTransitive = false }
         add(bundled.name, project(":modules:$name"))
     }
     findProperty("architecturyApi")?.toString()?.let { compileOnly(it) { isTransitive = false } }
@@ -62,15 +71,14 @@ publishing.publications.create<MavenPublication>("library") {
     artifactId = artifactName
     artifact(distribution)
     // The JVM modules are embedded. Only their external runtime dependencies belong in the POM.
-    val libraries = listOf(libs.fastutil.get(), libs.slf4j.get())
     pom.withXml {
         val dependencies = asNode().appendNode("dependencies")
-        for (lib in libraries) {
+        for (lib in gameLibraries) {
             val dependency = dependencies.appendNode("dependency")
             dependency.appendNode("groupId", lib.module.group)
             dependency.appendNode("artifactId", lib.module.name)
             dependency.appendNode("version", lib.versionConstraint.requiredVersion)
-            dependency.appendNode("scope", "runtime")
+            dependency.appendNode("scope", "provided")
         }
     }
 }
@@ -120,6 +128,15 @@ val verifyRuntime by tasks.registering(JavaExec::class) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(runtime)) })
     classpath = files(checks.flatMap { it.archiveFile }, distribution.flatMap { it.archiveFile }) +
         externalLibraries
+    // No Minecraft logging implementation is present in the isolated check.
+    if (runtime == 8) {
+        systemProperty("log4j2.loggerContextFactory", "org.apache.logging.log4j.simple.SimpleLoggerContextFactory")
+    }
+    doFirst {
+        val expected = gameLibraries.map { "${it.name}-${it.version}.jar" }.toSet()
+        val actual = externalLibraries.files.map { it.name }.toSet()
+        check(actual == expected) { "Unexpected runtime libraries for $mc: $actual (expected $expected)" }
+    }
     enableAssertions = true
     jvmArgs("-Xverify:all")
     mainClass.set("RuntimeChecks")

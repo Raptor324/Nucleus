@@ -32,6 +32,22 @@ public final class CoreTest {
         NMeshData.SubMesh part = new NMeshData.SubMesh("triangle", "g", "mat", "diffuse",
                 1,1,1,0,0,0,0,0,0,1,1,0,3, new float[]{0,0,0, 1,0,0, 0,1,0},
                 new int[]{0,0,0}, new float[]{0,0, 1,0, 0,0.1234567f}, new short[]{0,1,2}, null);
+        char[] chars = new char[32767];
+        Arrays.fill(chars, '\u00e9');
+        String prefix = new String(chars);
+        for (String name : new String[]{prefix + "x", prefix + "\u00e9"}) {
+            var named = new NMeshData.SubMesh(name, "g", "mat", "diffuse",
+                    1,1,1,0,0,0,0,0,0,1,1,0,3, part.positions,
+                    new int[]{0,0,0}, part.uvs, new short[]{0,1,2}, null);
+            try {
+                byte[] encoded = new NMeshData("example:boundary", Collections.singletonList(named)).toByteArray();
+                assert name.endsWith("x");
+                assert NMeshData.read("example:boundary", new ByteArrayInputStream(encoded))
+                        .subMeshes().get(0).objectName.equals(name);
+            } catch (IllegalArgumentException ex) {
+                assert !name.endsWith("x") && ex.getMessage().contains("65535") : ex;
+            }
+        }
         byte[] bytes = new NMeshData("example:triangle", Collections.singletonList(part)).toByteArray();
         NMeshData mesh = NMeshData.read("example:triangle", new ByteArrayInputStream(bytes));
         assert Arrays.equals(mesh.subMeshes().get(0).uvs, part.uvs);

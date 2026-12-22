@@ -5,7 +5,7 @@ layout(location = 1) in vec3 Normal;
 layout(location = 2) in vec2 UV0;
 
 #ifdef USE_INSTANCING
-// int bone_id: reserved for merged mesh / hierarchy documentation (see OLD/render.md).
+// int bone_id: reserved for merged mesh / hierarchy documentation.
 // Full part pose comes via InstPos/InstRot (CPU); no UBO/SSBO in the VS - Oculus/Iris compatibility.
 #ifdef USE_VERTEX_BONE_ID
 layout(location = 3) in int BoneId;
@@ -133,7 +133,7 @@ void main() {
     bboxMin = InstBboxMin;
     bboxSize = InstBboxSize.xyz;
     // Corner light: packed u8, normalized fetch decodes to the 0..240 texel grid
-    // by x240 (byte x 240/255; CPU encoder InstancedStaticPartRenderer.packLightU8).
+    // by x240 (byte x 240/255; CPU light quantization).
     lc01 = InstLightC01 * 240.0;
     lc23 = InstLightC23 * 240.0;
     lc45 = InstLightC45 * 240.0;

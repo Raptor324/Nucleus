@@ -21,7 +21,14 @@ uniform float iris_FogEnd;
 
 out vec4 fragColor;
 
+#ifdef NUCLEUS_CLIP_PLANES
+in vec2 clipDistances;
+#endif
+
 void main() {
+#ifdef NUCLEUS_CLIP_PLANES
+    if (min(clipDistances.x, clipDistances.y) < 0.0) discard;
+#endif
     vec4 baseColor = texture(iris_Sampler0, texCoord);
 
     // Vanilla dynamic lightmap: sky darken, gamma, night vision, dimension tint.

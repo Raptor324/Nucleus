@@ -13,6 +13,10 @@ public final class RuntimeChecks {
         String version = System.getProperty("java.specification.version");
         assert version.equals(runtime == 8 ? "1.8" : args[1]) : version;
         String backend = runtime == 25 ? "blaze3d" : "gl";
+        new dev.raptor.nucleus.platform.PlatformLogger().info("Nucleus runtime check");
+        if (runtime == 8) {
+            assert RuntimeTarget.class.getClassLoader().getResource("org/slf4j/Logger.class") == null;
+        }
         RuntimeTarget target = RuntimeTarget.current();
         assert target.equals(new RuntimeTarget(backend, runtime != 25)) : target;
         assert target.toString().contains(backend);

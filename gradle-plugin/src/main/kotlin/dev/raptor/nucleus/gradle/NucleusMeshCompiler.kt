@@ -372,7 +372,9 @@ internal fun compileObjToNmesh(objFile: File, outFile: File, nucleusAssetsRoots:
 	}
 
 	outFile.parentFile.mkdirs()
-	fun strBytes(s: String): ByteArray = s.toByteArray(Charsets.UTF_8)
+	fun strBytes(s: String): ByteArray = s.toByteArray(Charsets.UTF_8).also {
+		require(it.size <= 0xffff) { "NMESH string exceeds 65535 UTF-8 bytes" }
+	}
 	var totalBytes = 12
 	for (key in order) {
 		val bw = bucketWelders[key]!!

@@ -42,14 +42,9 @@ layout(location = 14) in vec4 GradParams;
 // first two floats and streams only the untracked nodes' words from slot 4
 // (tracked nodes sample the keyframe pool - trackedValue below). The
 // chain base index into uJointSpecs is GradParams.w (<0 = no parametrics).
-// This vsh is selected for the Iris SHADOW pass only (IrisInstancedEncoders
-// .shaderName(true)); the main pass uses the packed program, and the Tier-1
-// compute bake reads the record's pos/quat/bbox/light words only. Parametric
-// records never reach it either way: MachineBer.isParametricPath is false
-// while an external shader is active, and shadow records force GradParams.w
-// = -1 (IrisShadowBatchCollector), so the joint block below stays dormant -
-// it exists to mirror block_lit_instanced.vsh. The attribute is declared to
-// keep the VAO layout consistent (16 attributes, divisor 1).
+// Standalone shadow variant. Host shader-pack programs have their own vertex
+// formats and must handle clipping separately.
+// Keep the VAO layout consistent (16 attributes, divisor 1).
 layout(location = 15) in vec4 AnimParams;
 
 uniform sampler2D iris_uJointSpecs;
@@ -256,7 +251,17 @@ vec2 trilinearLightUv(vec3 w, vec4 c01, vec4 c23, vec4 c45, vec4 c67) {
     return mix(y0, y1, w.z);
 }
 
+#ifdef NUCLEUS_CLIP_PLANES
+uniform vec4 nucleusClipPlane0;
+uniform vec4 nucleusClipPlane1;
+out vec2 clipDistances;
+#endif
+
 void main() {
+#ifdef NUCLEUS_CLIP_PLANES
+    vec4 point = vec4(Position, 1.0);
+    clipDistances = vec2(dot(point, nucleusClipPlane0), dot(point, nucleusClipPlane1));
+#endif
     vec3 vPos = Position;
     vec3 vNrm = Normal;
     // Joint CHAIN delta, identical to block_lit_instanced.vsh (see the full
@@ -392,7 +397,7 @@ void main() {
     vec3 w = clamp((vPos - InstBboxMin) / safeSize, 0.0, 1.0);
 
     // Corner light: packed u8, normalized fetch decodes to the 0..240 texel grid
-    // by x240 (byte x 240/255; CPU encoder InstancedStaticPartRenderer.packLightU8).
+    // by x240 (byte x 240/255; CPU light quantization).
     vec2 uvLm = trilinearLightUv(w, InstLightC01 * 240.0, InstLightC23 * 240.0,
                                  InstLightC45 * 240.0, InstLightC67 * 240.0);
 
@@ -402,8 +407,7 @@ void main() {
     // Spatial tint falloff + emission: gt is the gradient weight (1 at the
     // source, 0 at the far end, smoothstep); vColor = mix(white, tint, gt);
     // the lightmap is pushed toward fullbright by InstColor.a (heat) * gt, so
-    // the glow follows the tint across the whole texture (hot metal), see
-    // MachineSpecBuilder.tintOverride.
+    // the glow follows the tint across the whole texture (hot metal).
     // Init 1.0: no gradient (GradParams.x < 0) means full-weight emission, so
     // uniformly heated parts keep their InstColor.a glow (matches
     // block_lit_instanced.vsh).

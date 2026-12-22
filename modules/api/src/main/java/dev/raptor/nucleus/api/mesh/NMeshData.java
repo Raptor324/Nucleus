@@ -337,10 +337,10 @@ public final class NMeshData {
     public byte[] toByteArray() {
         int totalBytes = 12; // magic (4) + version (4) + subCount (4)
         for (SubMesh sm : subMeshes) {
-            byte[] bObj = sm.objectName.getBytes(StandardCharsets.UTF_8);
-            byte[] bGrp = sm.groupName.getBytes(StandardCharsets.UTF_8);
-            byte[] bMat = sm.materialName.getBytes(StandardCharsets.UTF_8);
-            byte[] bTex = sm.mapKdTexture.getBytes(StandardCharsets.UTF_8);
+            byte[] bObj = encodeString(sm.objectName);
+            byte[] bGrp = encodeString(sm.groupName);
+            byte[] bMat = encodeString(sm.materialName);
+            byte[] bTex = encodeString(sm.mapKdTexture);
             totalBytes += 2 + bObj.length + 2 + bGrp.length + 2 + bMat.length + 2 + bTex.length;
             totalBytes += 48; // 6 floats (Kd, Ka) + 6 floats (AABB)
 
@@ -428,9 +428,14 @@ public final class NMeshData {
         return new String(bytes, StandardCharsets.UTF_8);
     }
 
+    private static byte[] encodeString(String str) {
+        byte[] bytes = (str == null ? "" : str).getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > 0xffff) throw new IllegalArgumentException("NMESH string exceeds 65535 UTF-8 bytes");
+        return bytes;
+    }
+
     private static void writeString(ByteBuffer buf, String str) {
-        if (str == null) str = "";
-        byte[] bytes = str.getBytes(StandardCharsets.UTF_8);
+        byte[] bytes = encodeString(str);
         buf.putShort((short) bytes.length);
         buf.put(bytes);
     }
