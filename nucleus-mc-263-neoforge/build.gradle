@@ -1,0 +1,4 @@
+dependencies {
+    api project(':nucleus-core')
+    api project(':nucleus-backend-blaze3d')
+}

@@ -1,0 +1,49 @@
+plugins { id 'dev.raptor.nucleus.mesh' }
+
+dependencies {
+    api project(':nucleus-api')
+    implementation 'it.unimi.dsi:fastutil:8.5.12'
+    implementation 'org.slf4j:slf4j-api:2.0.17'
+}
+
+['core.scene.InstanceWindowsTest', 'core.CoreTest'].each { suite ->
+    def testRun = tasks.register('run' + suite.tokenize('.').last(), JavaExec) {
+        dependsOn testClasses
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'dev.raptor.nucleus.' + suite
+        enableAssertions = true
+    }
+    tasks.named('check') { dependsOn testRun }
+}
+// The suites above use plain Java assertions.
+tasks.named('test') { enabled = false }
+
+def triangle = layout.buildDirectory.dir('test-assets')
+def fixture = tasks.register('generateTriangle') {
+    outputs.dir triangle
+    doLast {
+        def dir = triangle.get().dir('demo/models').asFile
+        dir.mkdirs()
+        new File(dir, 'test.mtl').text = 'newmtl example\nKd 0.25 0.5 0.75\nmap_Kd demo:plain\n'
+        new File(dir, 'test.obj').text = '''mtllib test.mtl
+o sample
+usemtl example
+v 0 0 0
+v 1 0 0
+v 0 1 0
+vt 0 0
+vt 1 0
+vt 0 1
+vn 0 0 1
+f 1/1/1 2/2/1 3/3/1
+'''
+    }
+}
+def compileFixture = tasks.register('compileFixture', dev.raptor.nucleus.gradle.CompileNucleusMeshes) {
+    assets.from(fixture)
+    output.set(layout.buildDirectory.dir('test-nmesh'))
+}
+tasks.named('runCoreTest') {
+    dependsOn compileFixture
+    args layout.buildDirectory.file('test-nmesh/assets/demo/models/test.nmesh').get().asFile
+}
