@@ -1,28 +1,21 @@
+// SPDX-License-Identifier: LGPL-3.0-only
 pluginManagement {
-    includeBuild("nucleus-gradle-plugin")
+    includeBuild("build-logic")
+    includeBuild("gradle-plugin")
     repositories {
         gradlePluginPortal()
         mavenCentral()
         maven("https://maven.kikugie.dev/releases")
-        maven("https://maven.kikugie.dev/snapshots")
     }
 }
-plugins {
-    id("dev.kikugie.stonecutter") version "0.9.8"
-}
+plugins { id("dev.kikugie.stonecutter") version "0.9.8" }
 rootProject.name = "nucleus"
-include("nucleus-api", "nucleus-core", "nucleus-backend-gl", "nucleus-backend-blaze3d",
-        "nucleus-compat-iris", "nucleus-dev")
+include(":modules:api", ":modules:core", ":modules:profiler", ":minecraft")
 stonecutter {
-    create(rootProject) {
-        fun target(mc: String, loader: String, code: String) {
-            include("nucleus-mc-$code-$loader")
-            version("$mc-$loader", mc).buildscript = "target.gradle.kts"
+    create(":minecraft") {
+        for (target in listOf("1.16.5-forge", "1.20.1-forge", "1.21.1-neoforge", "26.3-neoforge")) {
+            version(target, target.substringBefore('-')).buildscript = "build.gradle.kts"
         }
-        target("1.16.5", "forge", "1165")
-        target("1.20.1", "forge", "1201")
-        target("1.21.1", "neoforge", "1211")
-        target("26.3", "neoforge", "263")
         vcsVersion = "1.20.1-forge"
     }
 }

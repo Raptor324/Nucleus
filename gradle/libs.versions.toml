@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-only
+[libraries]
+fastutil = "it.unimi.dsi:fastutil:8.5.12"
+slf4j = "org.slf4j:slf4j-api:2.0.17"
